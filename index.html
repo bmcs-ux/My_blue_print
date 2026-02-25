@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulasi 3D Jendela Geser Mechatronic</title>
+  <style>
+    :root {
+      --panel-bg: #1f2937;
+      --panel-muted: #9ca3af;
+      --panel-accent: #ef4444;
+      --bg: #0b1020;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, Segoe UI, system-ui, Arial, sans-serif;
+      background: var(--bg);
+      color: #f9fafb;
+      display: flex;
+      overflow: hidden;
+    }
+
+    #controls {
+      width: 360px;
+      max-width: 42vw;
+      height: 100vh;
+      overflow-y: auto;
+      padding: 18px;
+      border-right: 2px solid #111827;
+      background: linear-gradient(180deg, #1f2937, #111827);
+    }
+
+    h1 {
+      margin: 0 0 14px;
+      font-size: 1rem;
+      letter-spacing: 0.03em;
+      color: #fca5a5;
+    }
+
+    h2 {
+      margin: 18px 0 8px;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #cbd5e1;
+    }
+
+    .input-group {
+      margin-bottom: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    label {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--panel-muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    input[type="number"],
+    input[type="range"] {
+      width: 100%;
+      accent-color: #38bdf8;
+    }
+
+    input[type="number"] {
+      border: 1px solid #374151;
+      border-radius: 6px;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 7px;
+    }
+
+    .value-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      color: #94a3b8;
+      margin-top: 5px;
+    }
+
+    button {
+      width: 100%;
+      border: 0;
+      padding: 10px;
+      border-radius: 8px;
+      margin-top: 8px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+    }
+
+    .btn-view1 { background: #0284c7; }
+    .btn-view2 { background: #ea580c; }
+
+    .legend {
+      margin-top: 16px;
+      font-size: 0.72rem;
+      line-height: 1.6;
+      color: #cbd5e1;
+      border-top: 1px dashed #334155;
+      padding-top: 12px;
+    }
+
+    #canvas-container {
+      flex: 1;
+      position: relative;
+    }
+
+    .overlay {
+      position: absolute;
+      z-index: 3;
+      right: 14px;
+      top: 14px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-left: 4px solid var(--panel-accent);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      max-width: 390px;
+      backdrop-filter: blur(3px);
+      line-height: 1.4;
+    }
+
+    .chip {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.65rem;
+      font-weight: 700;
+      margin-right: 6px;
+    }
+
+    .chip-ok { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+    .chip-warn { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+  </style>
+</head>
+<body>
+  <aside id="controls">
+    <h1>Visualisasi 3D Jendela Geser Mechatronic</h1>
+
+    <h2>Gerakan utama</h2>
+    <div class="input-group">
+      <label for="openRatio">Progress buka (pull-then-slide)</label>
+      <input type="range" id="openRatio" min="0" max="1" step="0.001" value="0" />
+      <div class="value-row"><span>Tertutup</span><span id="openRatioVal">0.000</span></div>
+    </div>
+
+    <h2>Posisi jendela pada dinding</h2>
+    <div class="input-group">
+      <label for="windowX">Posisi dasar X (m, dari kiri)</label>
+      <input type="number" id="windowX" value="1.5" min="0.1" max="6.5" step="0.05" />
+    </div>
+    <div class="input-group">
+      <label for="windowY">Posisi dasar Y (m, dari bawah)</label>
+      <input type="number" id="windowY" value="1.3" min="0.1" max="5.8" step="0.05" />
+    </div>
+
+    <h2>Ukuran komponen (meter)</h2>
+    <div class="input-group">
+      <label for="wallLength">Panjang dinding (default 7.5 m)</label>
+      <input type="number" id="wallLength" value="7.5" step="0.1" min="3" />
+    </div>
+    <div class="input-group">
+      <label for="wallHeight">Tinggi dinding (default 6.5 m)</label>
+      <input type="number" id="wallHeight" value="6.5" step="0.1" min="2" />
+    </div>
+    <div class="input-group">
+      <label for="wallThickness">Ketebalan dinding (default 0.1 m)</label>
+      <input type="number" id="wallThickness" value="0.1" step="0.01" min="0.05" />
+    </div>
+    <div class="input-group">
+      <label for="windowArea">Luas total jendela (m², default 2)</label>
+      <input type="number" id="windowArea" value="2" step="0.05" min="0.5" />
+    </div>
+    <div class="input-group">
+      <label for="aspectRatio">Rasio panel H/W (default 2:1)</label>
+      <input type="number" id="aspectRatio" value="2" step="0.1" min="1" />
+    </div>
+    <div class="input-group">
+      <label for="closedDepth">Kedalaman tertutup (m, default 0.04)</label>
+      <input type="number" id="closedDepth" value="0.04" step="0.005" min="0.005" />
+    </div>
+    <div class="input-group">
+      <label for="stroke">Stroke kaki pengait (m, default 0.06)</label>
+      <input type="number" id="stroke" value="0.06" step="0.005" min="0.01" />
+    </div>
+    <div class="input-group">
+      <label for="railHeight">Tinggi rel (m, default 0.03)</label>
+      <input type="number" id="railHeight" value="0.03" step="0.005" min="0.01" />
+    </div>
+    <div class="input-group">
+      <label for="railWidth">Lebar rel (m, default 0.03)</label>
+      <input type="number" id="railWidth" value="0.03" step="0.005" min="0.01" />
+    </div>
+
+    <h2>Geser bebas (manual) 2 arah</h2>
+    <div class="input-group">
+      <label for="manualShiftX">Manual shift X (m)</label>
+      <input type="range" id="manualShiftX" min="-1" max="1" step="0.01" value="0" />
+      <div class="value-row"><span>Kiri</span><span id="manualShiftXVal">0.00</span><span>Kanan</span></div>
+    </div>
+    <div class="input-group">
+      <label for="manualShiftY">Manual shift Y (m)</label>
+      <input type="range" id="manualShiftY" min="-0.8" max="0.8" step="0.01" value="0" />
+      <div class="value-row"><span>Bawah</span><span id="manualShiftYVal">0.00</span><span>Atas</span></div>
+    </div>
+
+    <button class="btn-view1" id="view1Btn">View 1: Horizontal Interior</button>
+    <button class="btn-view2" id="view2Btn">View 2: Vertikal Detail Mekanisme</button>
+
+    <div class="legend">
+      <div><span style="color:#ef4444">■</span> Rel dinamis (Aluminium 6063-T5, merah)</div>
+      <div><span style="color:#22c55e">■</span> Rel statis terbuka (hijau)</div>
+      <div><span style="color:#eab308">■</span> Kaki pengait (SS304) + sektor gear</div>
+      <div><span style="color:#60a5fa">■</span> Panel kaca tempered Low-E (biru)</div>
+      <div><span style="color:#f97316">■</span> Motor + worm gear + rack/pinion</div>
+    </div>
+  </aside>
+
+  <main id="canvas-container">
+    <div class="overlay" id="statusLabel"></div>
+  </main>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+    }
+  }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+
+    const ui = {
+      openRatio: document.getElementById('openRatio'),
+      windowX: document.getElementById('windowX'),
+      windowY: document.getElementById('windowY'),
+      wallLength: document.getElementById('wallLength'),
+      wallHeight: document.getElementById('wallHeight'),
+      wallThickness: document.getElementById('wallThickness'),
+      windowArea: document.getElementById('windowArea'),
+      aspectRatio: document.getElementById('aspectRatio'),
+      closedDepth: document.getElementById('closedDepth'),
+      stroke: document.getElementById('stroke'),
+      railHeight: document.getElementById('railHeight'),
+      railWidth: document.getElementById('railWidth'),
+      manualShiftX: document.getElementById('manualShiftX'),
+      manualShiftY: document.getElementById('manualShiftY'),
+      openRatioVal: document.getElementById('openRatioVal'),
+      manualShiftXVal: document.getElementById('manualShiftXVal'),
+      manualShiftYVal: document.getElementById('manualShiftYVal'),
+      view1Btn: document.getElementById('view1Btn'),
+      view2Btn: document.getElementById('view2Btn'),
+      statusLabel: document.getElementById('statusLabel')
+    };
+
+    let scene, camera, renderer, controls;
+    let wallMesh;
+    let leftPanelGroup, rightPanelGroup;
+    let dynamicRails = [];
+    let staticRails = [];
+    let linkageLegs = [];
+    let gearDisks = [];
+    let rollers = [];
+    let motorAGroup, motorBGroup, rackBar;
+    let currentRatio = 0;
+    let velocity = 0;
+    let currentView = 1;
+
+    function numberValue(el, fallback) {
+      const val = Number.parseFloat(el.value);
+      return Number.isFinite(val) ? val : fallback;
+    }
+
+    function getDims() {
+      const wallLength = numberValue(ui.wallLength, 7.5);
+      const wallHeight = numberValue(ui.wallHeight, 6.5);
+      const wallThickness = numberValue(ui.wallThickness, 0.1);
+      const area = numberValue(ui.windowArea, 2);
+      const aspect = Math.max(1, numberValue(ui.aspectRatio, 2));
+      const panelWidth = Math.sqrt(area / (2 * aspect));
+      const panelHeight = aspect * panelWidth;
+
+      return {
+        wallLength,
+        wallHeight,
+        wallThickness,
+        panelWidth,
+        panelHeight,
+        totalWindowWidth: panelWidth * 2,
+        windowX: numberValue(ui.windowX, 1.5),
+        windowY: numberValue(ui.windowY, 1.3),
+        closedDepth: numberValue(ui.closedDepth, 0.04),
+        openDepth: Math.max(0.003, numberValue(ui.closedDepth, 0.04) / 2),
+        stroke: numberValue(ui.stroke, 0.06),
+        railHeight: numberValue(ui.railHeight, 0.03),
+        railWidth: numberValue(ui.railWidth, 0.03),
+        manualShiftX: numberValue(ui.manualShiftX, 0),
+        manualShiftY: numberValue(ui.manualShiftY, 0)
+      };
+    }
+
+    function createMaterialPalette() {
+      return {
+        wall: new THREE.MeshStandardMaterial({ color: 0x58616d, roughness: 0.95, metalness: 0.1, transparent: true, opacity: 0.72 }),
+        dynamicRail: new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35, metalness: 0.65 }),
+        staticRail: new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.35, metalness: 0.65 }),
+        glass: new THREE.MeshPhysicalMaterial({ color: 0x5aa9ff, transmission: 0.62, transparent: true, opacity: 0.5, roughness: 0.08, metalness: 0 }),
+        frame: new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.45, metalness: 0.72 }),
+        leg: new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.35, metalness: 0.75 }),
+        gear: new THREE.MeshStandardMaterial({ color: 0x0b7285, roughness: 0.45, metalness: 0.8 }),
+        motor: new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5, metalness: 0.6 }),
+        roller: new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.4, metalness: 0.4 }),
+        rack: new THREE.MeshStandardMaterial({ color: 0xfb923c, roughness: 0.45, metalness: 0.7 })
+      };
+    }
+
+    function makeGear(radius = 0.04, thickness = 0.018, teeth = 18, mat) {
+      const group = new THREE.Group();
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, thickness, 28), mat);
+      core.rotation.x = Math.PI / 2;
+      group.add(core);
+      const toothGeo = new THREE.BoxGeometry(0.008, 0.01, thickness * 0.95);
+      for (let i = 0; i < teeth; i++) {
+        const a = (i / teeth) * Math.PI * 2;
+        const t = new THREE.Mesh(toothGeo, mat);
+        t.position.set(Math.cos(a) * (radius + 0.004), Math.sin(a) * (radius + 0.004), 0);
+        t.lookAt(new THREE.Vector3(0, 0, 0));
+        t.rotateX(Math.PI / 2);
+        group.add(t);
+      }
+      return group;
+    }
+
+    function addPanel(group, dims, palette) {
+      const frame = new THREE.Mesh(
+        new THREE.BoxGeometry(dims.panelWidth + 0.05, dims.panelHeight + 0.05, 0.028),
+        palette.frame
+      );
+      const glass = new THREE.Mesh(
+        new THREE.BoxGeometry(dims.panelWidth - 0.02, dims.panelHeight - 0.02, 0.012),
+        palette.glass
+      );
+      group.add(frame, glass);
+
+      const rollerGeo = new THREE.CylinderGeometry(0.012, 0.012, dims.railWidth * 0.85, 16);
+      const topRoller = new THREE.Mesh(rollerGeo, palette.roller);
+      const bottomRoller = new THREE.Mesh(rollerGeo, palette.roller);
+      topRoller.rotation.z = Math.PI / 2;
+      bottomRoller.rotation.z = Math.PI / 2;
+      topRoller.position.set(0, dims.panelHeight / 2 + 0.006, 0);
+      bottomRoller.position.set(0, -dims.panelHeight / 2 - 0.006, 0);
+      group.add(topRoller, bottomRoller);
+      rollers.push(topRoller, bottomRoller);
+    }
+
+    function clearSceneObjects() {
+      [wallMesh, leftPanelGroup, rightPanelGroup, motorAGroup, motorBGroup, rackBar].forEach(obj => {
+        if (obj) scene.remove(obj);
+      });
+      dynamicRails.forEach(r => scene.remove(r));
+      staticRails.forEach(r => scene.remove(r));
+      linkageLegs.forEach(l => scene.remove(l));
+      gearDisks.forEach(g => scene.remove(g));
+      dynamicRails = [];
+      staticRails = [];
+      linkageLegs = [];
+      gearDisks = [];
+      rollers = [];
+    }
+
+    function buildScene() {
+      const dims = getDims();
+      const palette = createMaterialPalette();
+      clearSceneObjects();
+
+      wallMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(dims.wallLength, dims.wallHeight, dims.wallThickness),
+        palette.wall
+      );
+      wallMesh.position.set(dims.wallLength / 2, dims.wallHeight / 2, 0);
+      scene.add(wallMesh);
+
+      leftPanelGroup = new THREE.Group();
+      rightPanelGroup = new THREE.Group();
+      addPanel(leftPanelGroup, dims, palette);
+      addPanel(rightPanelGroup, dims, palette);
+      scene.add(leftPanelGroup, rightPanelGroup);
+
+      const dynRailLength = dims.panelWidth;
+      const staticRailLength = Math.max(0.3, (dims.wallLength - dims.totalWindowWidth) / 2);
+      const railGeoDyn = new THREE.BoxGeometry(dynRailLength, dims.railHeight, dims.railWidth);
+      const railGeoStatic = new THREE.BoxGeometry(staticRailLength, dims.railHeight, dims.railWidth);
+
+      const closedRailZ = dims.wallThickness / 2 - dims.closedDepth;
+      const openRailZ = dims.wallThickness / 2 + dims.openDepth;
+      const railY = dims.windowY - 0.055;
+
+      const dynLeft = new THREE.Mesh(railGeoDyn, palette.dynamicRail);
+      const dynRight = new THREE.Mesh(railGeoDyn, palette.dynamicRail);
+      dynLeft.position.set(dims.windowX + dims.panelWidth / 2, railY, closedRailZ);
+      dynRight.position.set(dims.windowX + dims.panelWidth * 1.5, railY, closedRailZ);
+      scene.add(dynLeft, dynRight);
+      dynamicRails.push(dynLeft, dynRight);
+
+      const staticLeft = new THREE.Mesh(railGeoStatic, palette.staticRail);
+      const staticRight = new THREE.Mesh(railGeoStatic, palette.staticRail);
+      staticLeft.position.set(staticRailLength / 2, railY, openRailZ);
+      staticRight.position.set(dims.wallLength - staticRailLength / 2, railY, openRailZ);
+      scene.add(staticLeft, staticRight);
+      staticRails.push(staticLeft, staticRight);
+
+      const legGeo = new THREE.BoxGeometry(0.018, 0.018, Math.max(0.01, dims.stroke));
+      for (let i = 0; i < 4; i++) {
+        const leg = new THREE.Mesh(legGeo, palette.leg);
+        scene.add(leg);
+        linkageLegs.push(leg);
+
+        const gear = makeGear(0.022, 0.01, 14, palette.gear);
+        scene.add(gear);
+        gearDisks.push(gear);
+      }
+
+      motorAGroup = new THREE.Group();
+      const motorABody = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.12), palette.motor);
+      motorAGroup.add(motorABody);
+      motorAGroup.position.set(dims.windowX - 0.1, dims.windowY + 0.15, dims.wallThickness / 2 + 0.09);
+      scene.add(motorAGroup);
+
+      motorBGroup = new THREE.Group();
+      const motorBBody = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.11, 20), palette.motor);
+      motorBBody.rotation.z = Math.PI / 2;
+      motorBGroup.add(motorBBody);
+      motorBGroup.position.set(dims.wallLength - 0.25, railY + 0.06, openRailZ + 0.01);
+      scene.add(motorBGroup);
+
+      rackBar = new THREE.Mesh(new THREE.BoxGeometry(dims.wallLength - 0.5, 0.018, 0.014), palette.rack);
+      rackBar.position.set(dims.wallLength / 2, railY + 0.022, openRailZ + 0.018);
+      scene.add(rackBar);
+
+      updateCamera(currentView);
+    }
+
+    function applyKinematics() {
+      const dims = getDims();
+      const target = numberValue(ui.openRatio, 0);
+      const force = (target - currentRatio) * 0.19;
+      velocity = (velocity + force) * 0.78;
+      currentRatio += velocity;
+      currentRatio = Math.min(1, Math.max(0, currentRatio));
+
+      const pullPhase = Math.min(currentRatio / 0.35, 1);
+      const slidePhase = Math.max(0, (currentRatio - 0.35) / 0.65);
+
+      const closedZ = dims.wallThickness / 2 - dims.closedDepth;
+      const openZ = dims.wallThickness / 2 + dims.openDepth;
+      const activeZ = THREE.MathUtils.lerp(closedZ, openZ, pullPhase);
+
+      const lateralSpace = Math.max(0.08, (dims.wallLength - dims.totalWindowWidth) / 2);
+      const leftSlide = lateralSpace * slidePhase;
+      const rightSlide = lateralSpace * slidePhase;
+
+      const baseY = dims.windowY + dims.panelHeight / 2 + dims.manualShiftY;
+      const leftXClosed = dims.windowX + dims.panelWidth / 2;
+      const rightXClosed = dims.windowX + dims.panelWidth * 1.5;
+
+      leftPanelGroup.position.set(leftXClosed - leftSlide + dims.manualShiftX, baseY, activeZ);
+      rightPanelGroup.position.set(rightXClosed + rightSlide + dims.manualShiftX, baseY, activeZ);
+
+      dynamicRails[0].position.set(leftXClosed + dims.manualShiftX, dims.windowY - 0.055 + dims.manualShiftY, activeZ);
+      dynamicRails[1].position.set(rightXClosed + dims.manualShiftX, dims.windowY - 0.055 + dims.manualShiftY, activeZ);
+
+      const legBasePoints = [
+        leftXClosed - dims.panelWidth * 0.32,
+        leftXClosed + dims.panelWidth * 0.32,
+        rightXClosed - dims.panelWidth * 0.32,
+        rightXClosed + dims.panelWidth * 0.32
+      ];
+
+      linkageLegs.forEach((leg, i) => {
+        const angle = THREE.MathUtils.lerp(0.2, Math.PI / 2, pullPhase);
+        leg.scale.z = 0.25 + pullPhase * 0.75;
+        leg.rotation.x = angle;
+        leg.position.set(
+          legBasePoints[i] + dims.manualShiftX,
+          dims.windowY - 0.085 + dims.manualShiftY,
+          closedZ + (openZ - closedZ) * pullPhase * 0.6
+        );
+      });
+
+      gearDisks.forEach((g, i) => {
+        g.position.set(
+          legBasePoints[i] + dims.manualShiftX,
+          dims.windowY - 0.095 + dims.manualShiftY,
+          dims.wallThickness / 2 + 0.014
+        );
+        g.rotation.z = pullPhase * Math.PI * (i % 2 === 0 ? 1 : -1);
+      });
+
+      if (motorAGroup) motorAGroup.rotation.y = pullPhase * Math.PI * 0.8;
+      if (motorBGroup) motorBGroup.rotation.x = slidePhase * Math.PI * 2.6;
+
+      ui.openRatioVal.textContent = currentRatio.toFixed(3);
+      ui.manualShiftXVal.textContent = dims.manualShiftX.toFixed(2);
+      ui.manualShiftYVal.textContent = dims.manualShiftY.toFixed(2);
+
+      const stage = currentRatio < 0.35 ? 'Tahap A: Penarikan (Z-axis)' : 'Tahap B: Penggeseran (X-axis)';
+      ui.statusLabel.innerHTML = `
+        <div><strong>${stage}</strong></div>
+        <div style="margin-top:6px;"><span class="chip chip-warn">Motor A + Sector Gear</span><span class="chip chip-ok">Motor B + Rack Pinion</span></div>
+        <div style="margin-top:8px;">Posisi rel dinamis Z: <b>${activeZ.toFixed(3)} m</b> · Stroke efektif: <b>${(pullPhase * dims.stroke).toFixed(3)} m</b></div>
+      `;
+    }
+
+    function updateCamera(viewMode = 1) {
+      currentView = viewMode;
+      const dims = getDims();
+      if (viewMode === 1) {
+        camera.position.set(dims.windowX + dims.totalWindowWidth / 2 + 1.8, dims.windowY + dims.panelHeight * 0.75, 2.8);
+        controls.target.set(dims.windowX + dims.totalWindowWidth / 2, dims.windowY + dims.panelHeight * 0.35, 0.02);
+      } else {
+        camera.position.set(dims.windowX + dims.totalWindowWidth / 2 + 0.2, dims.windowY - 0.4, 1.05);
+        controls.target.set(dims.windowX + dims.totalWindowWidth / 2, dims.windowY - 0.03, dims.wallThickness / 2);
+      }
+      controls.update();
+    }
+
+    function initScene() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x090e1f);
+
+      camera = new THREE.PerspectiveCamera(52, (window.innerWidth - 360) / window.innerHeight, 0.01, 120);
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+      renderer.setSize(window.innerWidth - 360, window.innerHeight);
+      document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+
+      const hemi = new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 1.2);
+      scene.add(hemi);
+
+      const key = new THREE.DirectionalLight(0xffffff, 1.15);
+      key.position.set(6, 8, 7);
+      scene.add(key);
+
+      const fill = new THREE.DirectionalLight(0x93c5fd, 0.48);
+      fill.position.set(-5, 2, 2);
+      scene.add(fill);
+
+      const grid = new THREE.GridHelper(12, 36, 0x334155, 0x1e293b);
+      grid.position.y = 0;
+      scene.add(grid);
+
+      buildScene();
+      updateCamera(1);
+      animate();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      applyKinematics();
+      renderer.render(scene, camera);
+    }
+
+    function attachEvents() {
+      const rebuildInputs = ['windowX', 'windowY', 'wallLength', 'wallHeight', 'wallThickness', 'windowArea', 'aspectRatio', 'closedDepth', 'stroke', 'railHeight', 'railWidth'];
+      rebuildInputs.forEach((id) => {
+        ui[id].addEventListener('input', () => {
+          buildScene();
+        });
+      });
+
+      ui.openRatio.addEventListener('input', () => {
+        ui.openRatioVal.textContent = Number.parseFloat(ui.openRatio.value).toFixed(3);
+      });
+
+      ui.manualShiftX.addEventListener('input', () => {
+        ui.manualShiftXVal.textContent = Number.parseFloat(ui.manualShiftX.value).toFixed(2);
+      });
+
+      ui.manualShiftY.addEventListener('input', () => {
+        ui.manualShiftYVal.textContent = Number.parseFloat(ui.manualShiftY.value).toFixed(2);
+      });
+
+      ui.view1Btn.addEventListener('click', () => updateCamera(1));
+      ui.view2Btn.addEventListener('click', () => updateCamera(2));
+
+      window.addEventListener('resize', () => {
+        const controlsWidth = document.getElementById('controls').offsetWidth;
+        camera.aspect = (window.innerWidth - controlsWidth) / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth - controlsWidth, window.innerHeight);
+      });
+    }
+
+    attachEvents();
+    initScene();
+  </script>
+</body>
+</html>
