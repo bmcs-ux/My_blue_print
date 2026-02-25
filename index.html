@@ -220,11 +220,11 @@
     <button class="btn-view2" id="view2Btn">View 2: Vertikal Detail Mekanisme</button>
 
     <div class="legend">
-      <div><span style="color:#ef4444">■</span> Rel dinamis (Aluminium 6063-T5, merah)</div>
-      <div><span style="color:#22c55e">■</span> Rel statis terbuka (hijau)</div>
-      <div><span style="color:#eab308">■</span> Kaki pengait (SS304) + sektor gear</div>
-      <div><span style="color:#60a5fa">■</span> Panel kaca tempered Low-E (biru)</div>
-      <div><span style="color:#f97316">■</span> Motor + worm gear + rack/pinion</div>
+      <div><span style="color:#ef4444">■</span> Rel dinamis dalam (merah)</div>
+      <div><span style="color:#22c55e">■</span> Rel luar statis terbuka (hijau)</div>
+      <div><span style="color:#eab308">■</span> Kaki pengait + cam wedge (kuning)</div>
+      <div><span style="color:#7dd3fc">■</span> Panel kaca Low-E (biru terang)</div>
+      <div><span style="color:#f97316">■</span> Satu rotor + gear kiri/kanan berlawanan</div>
     </div>
   </aside>
 
@@ -274,7 +274,9 @@
     let linkageLegs = [];
     let gearDisks = [];
     let rollers = [];
-    let motorAGroup, motorBGroup, rackBar;
+    let motorAGroup, motorBGroup, rackBar, singleRotor;
+    let sidePinions = [];
+    let wedgeGuides = [];
     let currentRatio = 0;
     let velocity = 0;
     let currentView = 1;
@@ -293,15 +295,21 @@
       const panelWidth = Math.sqrt(area / (2 * aspect));
       const panelHeight = aspect * panelWidth;
 
+      const totalWindowWidth = panelWidth * 2;
+      const rawWindowX = numberValue(ui.windowX, 1.5);
+      const rawWindowY = numberValue(ui.windowY, 1.3);
+      const windowX = THREE.MathUtils.clamp(rawWindowX, 0.05, Math.max(0.05, wallLength - totalWindowWidth - 0.05));
+      const windowY = THREE.MathUtils.clamp(rawWindowY, 0.05, Math.max(0.05, wallHeight - panelHeight - 0.05));
+
       return {
         wallLength,
         wallHeight,
         wallThickness,
         panelWidth,
         panelHeight,
-        totalWindowWidth: panelWidth * 2,
-        windowX: numberValue(ui.windowX, 1.5),
-        windowY: numberValue(ui.windowY, 1.3),
+        totalWindowWidth,
+        windowX,
+        windowY,
         closedDepth: numberValue(ui.closedDepth, 0.04),
         openDepth: Math.max(0.003, numberValue(ui.closedDepth, 0.04) / 2),
         stroke: numberValue(ui.stroke, 0.06),
@@ -314,10 +322,10 @@
 
     function createMaterialPalette() {
       return {
-        wall: new THREE.MeshStandardMaterial({ color: 0x58616d, roughness: 0.95, metalness: 0.1, transparent: true, opacity: 0.72 }),
+        wall: new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.92, metalness: 0.08, transparent: true, opacity: 0.86 }),
         dynamicRail: new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35, metalness: 0.65 }),
         staticRail: new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.35, metalness: 0.65 }),
-        glass: new THREE.MeshPhysicalMaterial({ color: 0x5aa9ff, transmission: 0.62, transparent: true, opacity: 0.5, roughness: 0.08, metalness: 0 }),
+        glass: new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, transmission: 0.72, transparent: true, opacity: 0.62, roughness: 0.05, metalness: 0 }),
         frame: new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.45, metalness: 0.72 }),
         leg: new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.35, metalness: 0.75 }),
         gear: new THREE.MeshStandardMaterial({ color: 0x0b7285, roughness: 0.45, metalness: 0.8 }),
@@ -367,7 +375,7 @@
     }
 
     function clearSceneObjects() {
-      [wallMesh, leftPanelGroup, rightPanelGroup, motorAGroup, motorBGroup, rackBar].forEach(obj => {
+      [wallMesh, leftPanelGroup, rightPanelGroup, motorAGroup, motorBGroup, rackBar, singleRotor].forEach(obj => {
         if (obj) scene.remove(obj);
       });
       dynamicRails.forEach(r => scene.remove(r));
@@ -378,6 +386,8 @@
       staticRails = [];
       linkageLegs = [];
       gearDisks = [];
+      sidePinions = [];
+      wedgeGuides = [];
       rollers = [];
     }
 
@@ -400,7 +410,7 @@
       scene.add(leftPanelGroup, rightPanelGroup);
 
       const dynRailLength = dims.panelWidth;
-      const staticRailLength = Math.max(0.3, (dims.wallLength - dims.totalWindowWidth) / 2);
+      const staticRailLength = Math.max(0.25, ((dims.wallLength - dims.totalWindowWidth) / 2) - dims.panelWidth);
       const railGeoDyn = new THREE.BoxGeometry(dynRailLength, dims.railHeight, dims.railWidth);
       const railGeoStatic = new THREE.BoxGeometry(staticRailLength, dims.railHeight, dims.railWidth);
 
@@ -433,22 +443,43 @@
         gearDisks.push(gear);
       }
 
+      // Satu rotor pusat yang mentransmisikan putaran ke dua pinion samping.
       motorAGroup = new THREE.Group();
-      const motorABody = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.12), palette.motor);
+      const motorABody = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.12), palette.motor);
       motorAGroup.add(motorABody);
-      motorAGroup.position.set(dims.windowX - 0.1, dims.windowY + 0.15, dims.wallThickness / 2 + 0.09);
+      motorAGroup.position.set(dims.windowX + dims.totalWindowWidth / 2, dims.windowY - 0.14, dims.wallThickness / 2 + 0.1);
       scene.add(motorAGroup);
 
+      singleRotor = makeGear(0.038, 0.018, 20, palette.motor);
+      singleRotor.position.set(dims.windowX + dims.totalWindowWidth / 2, dims.windowY - 0.095, dims.wallThickness / 2 + 0.035);
+      scene.add(singleRotor);
+
+      const pinionL = makeGear(0.026, 0.012, 14, palette.gear);
+      const pinionR = makeGear(0.026, 0.012, 14, palette.gear);
+      pinionL.position.set(dims.windowX + dims.panelWidth / 2, railY + 0.02, openRailZ + 0.02);
+      pinionR.position.set(dims.windowX + dims.panelWidth * 1.5, railY + 0.02, openRailZ + 0.02);
+      sidePinions.push(pinionL, pinionR);
+      scene.add(pinionL, pinionR);
+
       motorBGroup = new THREE.Group();
-      const motorBBody = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.11, 20), palette.motor);
-      motorBBody.rotation.z = Math.PI / 2;
-      motorBGroup.add(motorBBody);
-      motorBGroup.position.set(dims.wallLength - 0.25, railY + 0.06, openRailZ + 0.01);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, dims.totalWindowWidth * 0.95, 16), palette.rack);
+      shaft.rotation.y = Math.PI / 2;
+      motorBGroup.add(shaft);
+      motorBGroup.position.set(dims.windowX + dims.totalWindowWidth / 2, railY + 0.02, openRailZ + 0.02);
       scene.add(motorBGroup);
 
       rackBar = new THREE.Mesh(new THREE.BoxGeometry(dims.wallLength - 0.5, 0.018, 0.014), palette.rack);
       rackBar.position.set(dims.wallLength / 2, railY + 0.022, openRailZ + 0.018);
       scene.add(rackBar);
+
+      // Wedge miring: saat rotor berputar, follower mendorong rel dalam keluar hingga selaras rel luar.
+      for (let i = 0; i < 2; i++) {
+        const wedge = new THREE.Mesh(new THREE.BoxGeometry(dims.panelWidth * 0.35, 0.02, 0.055), palette.leg);
+        wedge.rotation.x = -0.52;
+        wedge.position.set(dims.windowX + (i === 0 ? dims.panelWidth * 0.6 : dims.panelWidth * 1.4), railY - 0.018, dims.wallThickness / 2 - dims.closedDepth * 0.85);
+        wedgeGuides.push(wedge);
+        scene.add(wedge);
+      }
 
       updateCamera(currentView);
     }
@@ -461,8 +492,10 @@
       currentRatio += velocity;
       currentRatio = Math.min(1, Math.max(0, currentRatio));
 
-      const pullPhase = Math.min(currentRatio / 0.35, 1);
-      const slidePhase = Math.max(0, (currentRatio - 0.35) / 0.65);
+      const rotorAngle = currentRatio * Math.PI * 2.2;
+      const camLift = THREE.MathUtils.clamp((1 - Math.cos(Math.min(rotorAngle, Math.PI))) / 2, 0, 1);
+      const pullPhase = camLift;
+      const slidePhase = THREE.MathUtils.clamp((rotorAngle - Math.PI * 0.92) / (Math.PI * 1.28), 0, 1);
 
       const closedZ = dims.wallThickness / 2 - dims.closedDepth;
       const openZ = dims.wallThickness / 2 + dims.openDepth;
@@ -509,18 +542,29 @@
         g.rotation.z = pullPhase * Math.PI * (i % 2 === 0 ? 1 : -1);
       });
 
-      if (motorAGroup) motorAGroup.rotation.y = pullPhase * Math.PI * 0.8;
-      if (motorBGroup) motorBGroup.rotation.x = slidePhase * Math.PI * 2.6;
+      if (motorAGroup) motorAGroup.rotation.y = rotorAngle;
+      if (singleRotor) singleRotor.rotation.z = rotorAngle;
+      if (motorBGroup) motorBGroup.rotation.x = rotorAngle;
+      sidePinions.forEach((pinion, idx) => {
+        const sign = idx === 0 ? 1 : -1;
+        pinion.rotation.z = sign * rotorAngle * 1.15;
+      });
+      wedgeGuides.forEach((wedge, i) => {
+        wedge.position.z = closedZ + (openZ - closedZ) * (pullPhase * 0.78);
+        wedge.rotation.x = THREE.MathUtils.lerp(-0.6, -0.26, pullPhase);
+        wedge.position.x = dims.windowX + (i === 0 ? dims.panelWidth * 0.6 : dims.panelWidth * 1.4) + dims.manualShiftX;
+        wedge.position.y = dims.windowY - 0.018 + dims.manualShiftY;
+      });
 
       ui.openRatioVal.textContent = currentRatio.toFixed(3);
       ui.manualShiftXVal.textContent = dims.manualShiftX.toFixed(2);
       ui.manualShiftYVal.textContent = dims.manualShiftY.toFixed(2);
 
-      const stage = currentRatio < 0.35 ? 'Tahap A: Penarikan (Z-axis)' : 'Tahap B: Penggeseran (X-axis)';
+      const stage = slidePhase < 0.01 ? 'Tahap A: Rotor memicu cam-wedge (rel terdorong keluar)' : 'Tahap B: Rotor sama menggerakkan pinion kiri/kanan berlawanan';
       ui.statusLabel.innerHTML = `
         <div><strong>${stage}</strong></div>
-        <div style="margin-top:6px;"><span class="chip chip-warn">Motor A + Sector Gear</span><span class="chip chip-ok">Motor B + Rack Pinion</span></div>
-        <div style="margin-top:8px;">Posisi rel dinamis Z: <b>${activeZ.toFixed(3)} m</b> · Stroke efektif: <b>${(pullPhase * dims.stroke).toFixed(3)} m</b></div>
+        <div style="margin-top:6px;"><span class="chip chip-warn">1 Rotor + Gear Split Opposite</span><span class="chip chip-ok">Cam-Wedge Engage Rail</span></div>
+        <div style="margin-top:8px;">Sudut rotor: <b>${rotorAngle.toFixed(2)} rad</b> · Lift wedge: <b>${pullPhase.toFixed(2)}</b> · Geser sinkron: <b>${slidePhase.toFixed(2)}</b></div>
       `;
     }
 
